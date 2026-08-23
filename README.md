@@ -14,28 +14,28 @@ du cisaillement d'air, de la mouillabilité et de ses hétérogénéités.
 
 L'état est l'épaisseur d'eau sans dimension
 
-\[
+$$
 h(x,y,t) \geq \delta,
 \qquad
 \Omega=[0,L_x]\times[0,L_y],
-\]
+$$
 
 avec conditions périodiques. L'équation de conservation est
 
-\[
+$$
 \partial_t h = -\nabla\!\cdot\mathbf q + S_{\mathrm{rain}}-E(h),
-\]
+$$
 
 et le flux réellement implémenté est
 
-\[
+$$
 \mathbf q = h^3\left[
 \nabla\Delta h + \nabla\Pi(h,x,y) - B_n\nabla h
 \right]
 +G h^3\mathbf e_g
 +A h^2\mathbf e_a
 -h^3\nabla P_a.
-\]
+$$
 
 Les termes représentent respectivement la capillarité, le mouillage, le nivellement dû à
 la composante normale de la gravité, la gravité tangentielle, le cisaillement d'air et un
@@ -49,19 +49,19 @@ dérivées des produits.
 La ligne de contact est régularisée par un film précurseur \(\delta>0\) et une pression de
 Derjaguin
 
-\[
+$$
 \Pi(h,x,y)=W(x,y)\left[
 \left(\frac{\delta}{h}\right)^6-
 \left(\frac{\delta}{h}\right)^3
 \right],
 \qquad \Pi(\delta)=0.
-\]
+$$
 
 Le champ de mouillabilité vaut
 
-\[
+$$
 W(x,y)=W_0\,[1+\sigma_W\,\xi(x,y)],
-\]
+$$
 
 où \(\xi\) est un champ gaussien gelé, centré, réduit et filtré spectralement avec une
 longueur de corrélation configurable. La seed est séparée en flux aléatoires indépendants
@@ -75,20 +75,20 @@ mesurés, sans injecter directement un modèle d'angle de contact de type ligne 
 
 Pendant un pas \(\Delta t\), le nombre d'impacts suit
 
-\[
+$$
 N_{\mathrm{impacts}}\sim\operatorname{Poisson}(\Lambda\Delta t).
-\]
+$$
 
 Dans cette V1, `rain.rate` est l'intensité **totale sur le domaine** en impacts par unité de
 temps sans dimension. Chaque position est uniforme et chaque volume est constant, lognormal
 ou tiré dans une liste personnalisée avec probabilités optionnelles. Un noyau gaussien
 périodique \(K_\sigma\) est normalisé sur la grille :
 
-\[
+$$
 \int_\Omega K_\sigma\,\mathrm dA=1,
 \qquad
 M_{\mathrm{apres}}-M_{\mathrm{avant}}=\eta v.
-\]
+$$
 
 L'impact est appliqué comme une impulsion après l'acceptation du pas déterministe. Cette
 séparation garantit le volume injecté à l'arrondi numérique près et évite de tirer deux fois
@@ -103,9 +103,9 @@ un événement lorsqu'un pas est rejeté.
 - Euler semi-implicite de premier ordre ;
 - opérateur raide de référence
 
-  \[
+  $$
   L_{\mathbf k}=-h_r^3\left(|\mathbf k|^4+B_n|\mathbf k|^2\right) ;
-  \]
+  $$
 
 - surveillance de `min(h)` et rejet/réduction du pas si
   \(h<\delta(1-\varepsilon)\) ;
@@ -187,16 +187,16 @@ Pour le masque \(m=\mathbf 1_{h>\delta+h_{\mathrm{threshold}}}\), le code calcul
 fraction mouillée, le nombre et l'aire des clusters, la fraction occupée par le plus grand
 cluster et une détection de traversée horizontale/verticale. Le facteur de structure est
 
-\[
+$$
 S(k_x,k_y)=\left|\widehat{h-\langle h\rangle}\right|^2,
-\]
+$$
 
 avec moyenne radiale, longueur d'onde dominante optionnelle et tenseur spectral
 
-\[
+$$
 Q_{ij}=\frac{\sum_{\mathbf k} k_i k_j S(\mathbf k)}
 {\sum_{\mathbf k}|\mathbf k|^2S(\mathbf k)}.
-\]
+$$
 
 L'indice d'anisotropie provient de l'écart normalisé entre les deux valeurs propres de
 \(Q\). **Limite connue :** l'étiquetage V1 des clusters utilise une connectivité 4-voisins
