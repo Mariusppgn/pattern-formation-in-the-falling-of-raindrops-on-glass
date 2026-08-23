@@ -14,81 +14,81 @@ du cisaillement d'air, de la mouillabilité et de ses hétérogénéités.
 
 L'état est l'épaisseur d'eau sans dimension
 
-\[
+$$
 h(x,y,t) \geq \delta,
 \qquad
 \Omega=[0,L_x]\times[0,L_y],
-\]
+$$
 
 avec conditions périodiques. L'équation de conservation est
 
-\[
+$$
 \partial_t h = -\nabla\!\cdot\mathbf q + S_{\mathrm{rain}}-E(h),
-\]
+$$
 
 et le flux réellement implémenté est
 
-\[
+$$
 \mathbf q = h^3\left[
 \nabla\Delta h + \nabla\Pi(h,x,y) - B_n\nabla h
 \right]
 +G h^3\mathbf e_g
 +A h^2\mathbf e_a
 -h^3\nabla P_a.
-\]
+$$
 
 Les termes représentent respectivement la capillarité, le mouillage, le nivellement dû à
 la composante normale de la gravité, la gravité tangentielle, le cisaillement d'air et un
-éventuel gradient de pression aérodynamique. La V1 prend \(P_a=0\) et permet une évaporation
+éventuel gradient de pression aérodynamique. La V1 prend $P_a=0$ et permet une évaporation
 uniforme optionnelle. Les conventions de signe sont conservées dans `physics.py` : le membre
 de droite déterministe est toujours calculé comme `-div(q) - E`, sans développer les
 dérivées des produits.
 
 ### Mouillage partiel et désordre gelé
 
-La ligne de contact est régularisée par un film précurseur \(\delta>0\) et une pression de
+La ligne de contact est régularisée par un film précurseur $\delta>0$ et une pression de
 Derjaguin
 
-\[
+$$
 \Pi(h,x,y)=W(x,y)\left[
 \left(\frac{\delta}{h}\right)^6-
 \left(\frac{\delta}{h}\right)^3
 \right],
 \qquad \Pi(\delta)=0.
-\]
+$$
 
 Le champ de mouillabilité vaut
 
-\[
+$$
 W(x,y)=W_0\,[1+\sigma_W\,\xi(x,y)],
-\]
+$$
 
-où \(\xi\) est un champ gaussien gelé, centré, réduit et filtré spectralement avec une
+où $\xi$ est un champ gaussien gelé, centré, réduit et filtré spectralement avec une
 longueur de corrélation configurable. La seed est séparée en flux aléatoires indépendants
 pour le désordre et pour la pluie.
 
 Il n'y a pas d'angle de contact net dans cette représentation à film précurseur. Une étape
-future devra calibrer \((W_0,\sigma_W,\ell_s)\) sur des angles de contact avançant et reculant
+future devra calibrer $(W_0,\sigma_W,\ell_s)$ sur des angles de contact avançant et reculant
 mesurés, sans injecter directement un modèle d'angle de contact de type ligne nette.
 
 ### Pluie ponctuelle
 
-Pendant un pas \(\Delta t\), le nombre d'impacts suit
+Pendant un pas $\Delta t$, le nombre d'impacts suit
 
-\[
+$$
 N_{\mathrm{impacts}}\sim\operatorname{Poisson}(\Lambda\Delta t).
-\]
+$$
 
 Dans cette V1, `rain.rate` est l'intensité **totale sur le domaine** en impacts par unité de
 temps sans dimension. Chaque position est uniforme et chaque volume est constant, lognormal
 ou tiré dans une liste personnalisée avec probabilités optionnelles. Un noyau gaussien
-périodique \(K_\sigma\) est normalisé sur la grille :
+périodique $K_\sigma$ est normalisé sur la grille :
 
-\[
+$$
 \int_\Omega K_\sigma\,\mathrm dA=1,
 \qquad
 M_{\mathrm{apres}}-M_{\mathrm{avant}}=\eta v.
-\]
+$$
 
 L'impact est appliqué comme une impulsion après l'acceptation du pas déterministe. Cette
 séparation garantit le volume injecté à l'arrondi numérique près et évite de tirer deux fois
@@ -103,12 +103,12 @@ un événement lorsqu'un pas est rejeté.
 - Euler semi-implicite de premier ordre ;
 - opérateur raide de référence
 
-  \[
+  $$
   L_{\mathbf k}=-h_r^3\left(|\mathbf k|^4+B_n|\mathbf k|^2\right) ;
-  \]
+  $$
 
 - surveillance de `min(h)` et rejet/réduction du pas si
-  \(h<\delta(1-\varepsilon)\) ;
+  $h<\delta(1-\varepsilon)$ ;
 - aucun `maximum(h, delta)` silencieux ;
 - diagnostic d'instabilité avec temps, pas, extrema, masse et variation de masse.
 
@@ -169,37 +169,37 @@ La suite couvre actuellement :
 - intégrale nulle d'une divergence périodique ;
 - stationnarité d'un film uniforme sans source ;
 - conservation de masse d'un pas déterministe ;
-- identité \(\Pi(\delta)=0\) ;
+- identité $\Pi(\delta)=0$ ;
 - normalisation et volume exact d'un impact, y compris près des bords ;
 - reproductibilité, moyenne nulle et variance unité du désordre ;
 - cas simples de clusters et d'anisotropie.
 
-La baseline 128 x 128 exécutée avec la seed `20260823` atteint \(t=0.02\) en 100 pas :
-11 snapshots, 1 impact, 0 pas rejeté, \(h_{\min}=0.1199604\),
-\(h_{\max}=0.2201299\). La masse passe de 48 à 48.0508696835 pour un volume injecté de
-0.0508696835 ; le résidu absolu est \(2.4\times10^{-14}\). Ce résultat valide la mécanique
+La baseline 128 x 128 exécutée avec la seed `20260823` atteint $t=0.02$ en 100 pas :
+11 snapshots, 1 impact, 0 pas rejeté, $h_{\min}=0.1199604$,
+$h_{\max}=0.2201299$. La masse passe de 48 à 48.0508696835 pour un volume injecté de
+0.0508696835 ; le résidu absolu est $2.4\times10^{-14}$. Ce résultat valide la mécanique
 d'injection et la stabilité de cette courte exécution, mais ne constitue pas encore un
 diagramme de régimes ni une calibration expérimentale.
 
 ## Observables
 
-Pour le masque \(m=\mathbf 1_{h>\delta+h_{\mathrm{threshold}}}\), le code calcule la
+Pour le masque $m=\mathbf 1_{h>\delta+h_{\mathrm{threshold}}}$, le code calcule la
 fraction mouillée, le nombre et l'aire des clusters, la fraction occupée par le plus grand
 cluster et une détection de traversée horizontale/verticale. Le facteur de structure est
 
-\[
+$$
 S(k_x,k_y)=\left|\widehat{h-\langle h\rangle}\right|^2,
-\]
+$$
 
 avec moyenne radiale, longueur d'onde dominante optionnelle et tenseur spectral
 
-\[
+$$
 Q_{ij}=\frac{\sum_{\mathbf k} k_i k_j S(\mathbf k)}
 {\sum_{\mathbf k}|\mathbf k|^2S(\mathbf k)}.
-\]
+$$
 
 L'indice d'anisotropie provient de l'écart normalisé entre les deux valeurs propres de
-\(Q\). **Limite connue :** l'étiquetage V1 des clusters utilise une connectivité 4-voisins
+$Q$. **Limite connue :** l'étiquetage V1 des clusters utilise une connectivité 4-voisins
 non périodique. Les objets traversant un bord peuvent donc être comptés séparément, même si
 l'EDP est périodique.
 
@@ -248,7 +248,7 @@ injecté, champ de mouillabilité et configuration sérialisée.
 - SBDF2 puis ETDRK4 après consolidation des tests physiques ;
 - calibration sur angles de contact dynamiques ;
 - distribution expérimentale des tailles de pluie et efficacité
-  \(\eta(We,Re,Oh,\theta)\) ;
+  $\eta(We,Re,Oh,\theta)$ ;
 - largeur d'impact dépendant du nombre de Weber ;
 - frontières non périodiques et vraie géométrie de pare-brise ;
 - backend éléments finis et comparaison vidéo expérimentale ;
