@@ -73,7 +73,7 @@ mesurés, sans injecter directement un modèle d'angle de contact de type ligne 
 
 ### Pluie ponctuelle
 
-Pendant un pas $\Delta t$, le nombre d'impacts suit
+Pendant un pas $\Delta t$, le nombre d'impacts suit :
 
 $$
 N_{\mathrm{impacts}}\sim P(\Lambda\Delta t).
