@@ -76,7 +76,7 @@ mesurés, sans injecter directement un modèle d'angle de contact de type ligne 
 Pendant un pas $\Delta t$, le nombre d'impacts suit
 
 $$
-N_{\mathrm{impacts}}\sim\operatorname{Poisson}(\Lambda\Delta t).
+N_{\mathrm{impacts}}\sim P(\Lambda\Delta t).
 $$
 
 Dans cette V1, `rain.rate` est l'intensité **totale sur le domaine** en impacts par unité de
