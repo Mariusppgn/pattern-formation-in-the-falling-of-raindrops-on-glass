@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from rain_glass.config import SimulationConfig
+from rain_glass.grid import SpectralGrid
+from rain_glass.integrators import SemiImplicitEuler
+
+
+def test_deterministic_step_conserves_mass() -> None:
+    base = SimulationConfig()
+    config = replace(
+        base,
+        grid=replace(base.grid, nx=32, ny=28, lx=8.0, ly=7.0),
+        physics=replace(base.physics, g_gravity=0.2, a_air=0.1, evaporation_rate=0.0),
+        wetting=replace(base.wetting, sigma_w=0.0),
+        rain=replace(base.rain, rate=0.0),
+    )
+    grid = SpectralGrid.from_config(config.grid)
+    h = config.film.initial_height + 0.005 * (
+        np.cos(2.0 * np.pi * grid.x_mesh / grid.lx)
+        + 0.5 * np.sin(2.0 * np.pi * grid.y_mesh / grid.ly)
+    )
+    wettability = np.full(grid.shape, config.wetting.w0)
+    updated = SemiImplicitEuler(grid, config, wettability).step(h, 1.0e-5)
+    assert grid.integrate(updated) == pytest.approx(grid.integrate(h), abs=2.0e-13)
+
