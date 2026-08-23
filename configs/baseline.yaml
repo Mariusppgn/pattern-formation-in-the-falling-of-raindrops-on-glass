@@ -6,7 +6,7 @@ grid:
 
 time:
   dt: 0.0002
-  t_final: 0.02
+  t_final: 0.10
   snapshot_interval: 0.002
   min_dt: 1.0e-8
   positivity_tolerance: 1.0e-6
