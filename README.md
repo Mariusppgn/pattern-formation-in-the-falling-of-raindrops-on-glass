@@ -7,8 +7,9 @@ du cisaillement d'air, de la mouillabilité et de ses hétérogénéités.
 
 > **Statut scientifique : première fondation V1.** Le code implémente un modèle thin-film
 > sans dimension sur un domaine périodique plan. Ce n'est ni une DNS, ni une simulation
-> Navier-Stokes/VOF résolvant l'air et chaque impact. Les paramètres de `baseline.yaml` sont
-> des hypothèses numériques de démonstration, pas des valeurs calibrées sur un véhicule.
+> Navier-Stokes/VOF résolvant l'air et chaque impact. La baseline représente désormais un
+> point de fonctionnement dimensionnel explicite (eau et air à 20 °C, vitre à 45°,
+> véhicule à 100 km/h). Le mouillage et la statistique de pluie restent à calibrer.
 
 ## Modèle gouvernant
 
@@ -32,8 +33,8 @@ $$
 \mathbf q = h^3\left[
 \nabla\Delta h + \nabla\Pi(h,x,y) - B_n\nabla h
 \right]
-+G h^3\mathbf e_g
-+A h^2\mathbf e_a
++G_t h^3\mathbf e_g
++A_\tau h^2\mathbf e_a
 -h^3\nabla P_a.
 $$
 
@@ -43,6 +44,125 @@ la composante normale de la gravité, la gravité tangentielle, le cisaillement 
 uniforme optionnelle. Les conventions de signe sont conservées dans `physics.py` : le membre
 de droite déterministe est toujours calculé comme `-div(q) - E`, sans développer les
 dérivées des produits.
+
+## Adimensionnement et coefficients dérivés
+
+Les coefficients de forçage ne sont plus saisis manuellement dans le YAML. Le module
+`scaling.py` les recalcule à partir des propriétés SI et conserve les valeurs dérivées dans
+chaque résultat. Cela évite de mélanger une vitesse en km/h avec un coefficient déjà
+adimensionné.
+
+### Équation dimensionnelle de départ
+
+Pour une vitre plane inclinée d'un angle $\alpha$ par rapport à l'horizontale, le flux
+dimensionnel réduit est
+
+$$
+\widetilde{\mathbf q}=
+\frac{\widetilde h^3}{3\mu_w}
+\left[
+\gamma\widetilde\nabla\widetilde\Delta\widetilde h
++\widetilde\nabla\widetilde\Pi
+-\rho_w g\cos\alpha\,\widetilde\nabla\widetilde h
+-\widetilde\nabla\widetilde p_a
+\right]
++\frac{\rho_w g\sin\alpha}{3\mu_w}\widetilde h^3\mathbf e_g
++\frac{\tau_a}{2\mu_w}\widetilde h^2\mathbf e_a.
+$$
+
+La viscosité $\mu_w$ intervient dans l'échelle de temps, mais disparaît des trois
+coefficients de forçage après normalisation capillaire.
+
+On pose
+
+$$
+\widetilde x=Lx,
+\qquad
+\widetilde y=Ly,
+\qquad
+\widetilde h=Hh,
+\qquad
+\widetilde t=T_c t,
+$$
+
+avec
+
+$$
+T_c=\frac{3\mu_wL^4}{\gamma H^3},
+\qquad
+\widetilde{\mathbf q}=\frac{HL}{T_c}\mathbf q,
+\qquad
+\Pi=\frac{L^2}{\gamma H}\widetilde\Pi,
+\qquad
+P_a=\frac{L^2}{\gamma H}\widetilde p_a.
+$$
+
+Les trois coefficients réellement consommés par `physics.py` sont alors
+
+$$
+B_n=\frac{\rho_wg\cos\alpha\,L^2}{\gamma},
+\qquad
+G_t=\frac{\rho_wg\sin\alpha\,L^3}{\gamma H},
+\qquad
+A_\tau=\frac{3\tau_aL^3}{2\gamma H^2}.
+$$
+
+Dans le code, leurs noms explicites sont `normal_gravity_coefficient`,
+`tangential_gravity_coefficient` et `air_shear_coefficient`. Les anciens champs ambigus
+`b_normal`, `g_gravity` et `a_air` sont refusés par le chargeur de configuration.
+
+### Cas automobile de référence
+
+La baseline utilise $H=100\,\mu\mathrm m$, $L=1\,\mathrm{mm}$ et donc un rapport
+long-wave $\epsilon=H/L=0.1$. L'eau à 20 °C est décrite par
+$\rho_w=998.2\,\mathrm{kg\,m^{-3}}$, $\mu_w=1.0019\times10^{-3}\,\mathrm{Pa\,s}$ et
+$\gamma=0.07274\,\mathrm{N\,m^{-1}}$. L'air à 20 °C utilise
+$\rho_a=1.204\,\mathrm{kg\,m^{-3}}$ et
+$\mu_a=1.8225\times10^{-5}\,\mathrm{Pa\,s}$.
+
+La vitesse de 100 km/h est supposée horizontale. Pour une vitre à 45°, sa projection
+tangentielle est donc
+
+$$
+U_\parallel=\frac{100}{3.6}\cos45^\circ=19.6419\,\mathrm{m\,s^{-1}}.
+$$
+
+Sur une longueur de couche limite supposée de $x_{BL}=1\,\mathrm m$,
+
+$$
+Re_x=\frac{\rho_aU_\parallel x_{BL}}{\mu_a}=1.2976\times10^6.
+$$
+
+La fermeture de plaque plane turbulente de White-Christoph utilisée dans la baseline est
+
+$$
+C_f=\frac{0.42}{\ln^2(0.056Re_x)},
+\qquad
+\tau_a=\frac12\rho_aU_\parallel^2C_f.
+$$
+
+Elle donne les valeurs calculées, et non recopiées, suivantes :
+
+| Grandeur dérivée | Valeur baseline |
+|---|---:|
+| $T_c$ | $0.0413211\,\mathrm s$ |
+| $C_f$ | $0.00335203$ |
+| $\tau_a$ | $0.778519\,\mathrm{Pa}$ |
+| $B_n$ | $0.0951915$ |
+| $G_t$ | $0.951915$ |
+| $A_\tau$ | $1.60541$ |
+
+Le domaine $20\times20$ correspond ainsi à $20\times20\,\mathrm{mm}$. Le film
+précurseur `delta: 0.1` correspond à $10\,\mu\mathrm m$, et `t_final: 10` à
+$0.413211\,\mathrm s$. La gravité pointe vers le bas de la vitre et le cisaillement d'air
+vers le haut. Un coefficient de frottement mesuré peut remplacer la corrélation via
+`skin_friction_coefficient_override`.
+
+**Limite aérodynamique :** une vitre automobile n'est pas une plaque plane à gradient de
+pression nul. La projection, la longueur de couche limite et la corrélation fournissent un
+forçage réduit reproductible, pas une CFD externe validée. La pression aérodynamique
+uniforme ne produit aucun gradient sur le domaine périodique ; $P_a=0$ reste donc utilisé
+dans cette baseline.
 
 ### Mouillage partiel et désordre gelé
 
@@ -76,7 +196,7 @@ mesurés, sans injecter directement un modèle d'angle de contact de type ligne 
 Pendant un pas $\Delta t$, le nombre d'impacts suit :
 
 $$
-N_{\mathrm{impacts}}\sim P(\Lambda\Delta t).
+N_{\mathrm{impacts}}\sim\operatorname{Poisson}(\Lambda\Delta t).
 $$
 
 Dans cette V1, `rain.rate` est l'intensité **totale sur le domaine** en impacts par unité de
@@ -93,6 +213,22 @@ $$
 L'impact est appliqué comme une impulsion après l'acceptation du pas déterministe. Cette
 séparation garantit le volume injecté à l'arrondi numérique près et évite de tirer deux fois
 un événement lorsqu'un pas est rejeté.
+
+Les conversions vers les grandeurs dimensionnelles sont
+
+$$
+\widetilde\Lambda=\frac{\Lambda}{T_c},
+\qquad
+\widetilde V=VHL^2,
+\qquad
+\widetilde\sigma=\sigma L.
+$$
+
+Pour la configuration actuelle, `rain.rate: 20` représente environ
+$484\,\mathrm{impacts\,s^{-1}}$ sur le domaine de $20\times20\,\mathrm{mm}$. Le volume
+lognormal médian vaut $6.08\,\mathrm{nL}$, soit un diamètre sphérique équivalent d'environ
+$0.226\,\mathrm{mm}$. Ces valeurs de pluie restent **synthétiques** : aucune intensité
+pluviométrique expérimentale n'a été fournie.
 
 ## Méthode numérique
 
@@ -169,17 +305,18 @@ La suite couvre actuellement :
 - intégrale nulle d'une divergence périodique ;
 - stationnarité d'un film uniforme sans source ;
 - conservation de masse d'un pas déterministe ;
+- dérivation numérique du cas 45° / 100 km/h et cohérence YAML-coefficients ;
 - identité $\Pi(\delta)=0$ ;
 - normalisation et volume exact d'un impact, y compris près des bords ;
 - reproductibilité, moyenne nulle et variance unité du désordre ;
 - cas simples de clusters et d'anisotropie.
 
-La baseline 128 x 128 exécutée avec la seed `20260823` atteint $t=0.02$ en 100 pas :
-11 snapshots, 1 impact, 0 pas rejeté, $h_{\min}=0.1199604$,
-$h_{\max}=0.2201299$. La masse passe de 48 à 48.0508696835 pour un volume injecté de
-0.0508696835 ; le résidu absolu est $2.4\times10^{-14}$. Ce résultat valide la mécanique
-d'injection et la stabilité de cette courte exécution, mais ne constitue pas encore un
-diagramme de régimes ni une calibration expérimentale.
+Le résultat historique obtenu avec les anciens coefficients saisis manuellement n'est plus
+présenté comme résultat de la baseline : ses valeurs $B_n=0$, $G=0.35$ et $A=0.12$ ne
+correspondaient pas au cas 45° / 100 km/h. Un smoke test 128 x 128 limité à $t=0.02$ avec
+les coefficients dérivés passe sans rejet de pas ; son résidu de masse vaut
+$2.36\times10^{-14}$. La baseline complète jusqu'à $t=10$ n'a pas encore été exécutée et
+aucun régime physique n'est déduit de ce test court.
 
 ## Observables
 
@@ -211,7 +348,8 @@ runs. Exemple minimal :
 ```bash
 uv run python scripts/parameter_sweep.py \
   --config configs/baseline.yaml \
-  --gravity 0.0 0.35 --air 0.0 0.12 --rain-rate 10 20 \
+  --windshield-angle-deg 30 45 60 --vehicle-speed-kmh 50 100 \
+  --rain-rate 10 20 \
   --w0 0.002 --sigma-w 0.0 0.2 --realizations 2
 ```
 
@@ -224,6 +362,11 @@ Le modèle suppose une approximation long-wave, de faibles pentes, un fluide new
 incompressible et une surface plane périodique. L'air n'est représenté que par une contrainte
 tangentielle et, à terme, un champ de pression prescrit. Les impacts ne résolvent ni la
 dynamique d'interface ni les éclaboussures.
+
+Le choix $H/L=0.1$ est une approximation mésoscopique encore modérée : il doit être vérifié
+par convergence d'échelle et comparaison expérimentale. Les propriétés de l'eau de pluie
+sont assimilées à celles de l'eau pure à 20 °C ; contaminants, température réelle et
+traitement hydrophobe de la vitre ne sont pas encore identifiés.
 
 Une validation quantitative n'est pas revendiquée pour :
 
@@ -239,7 +382,7 @@ Une validation quantitative n'est pas revendiquée pour :
 Toutes les hypothèses d'un run sont dans un YAML archivable. `numpy.random.SeedSequence`
 dérive des générateurs indépendants pour le désordre et les impacts. Le fichier NPZ contient
 les champs, temps, masses, extrema, observables, compteurs de pas rejetés et d'impacts, volume
-injecté, champ de mouillabilité et configuration sérialisée.
+injecté, champ de mouillabilité, entrées dimensionnelles et groupes adimensionnés dérivés.
 
 ## Feuille de route
 
@@ -274,3 +417,14 @@ injecté, champ de mouillabilité et configuration sérialisée.
 6. F. Dong, X. Xu et L. Xin, "Numerical Investigations of the Kinetic Behavior of
    Adhering Droplets on the Inclined Windshield in Airflows", *Applied Sciences* 14, 3763
    (2024). [doi:10.3390/app14093763](https://doi.org/10.3390/app14093763)
+7. IAPWS, *Revised Release on the Surface Tension of Ordinary Water Substance*,
+   R1-76(2014). [IAPWS](https://iapws.org/documents/release/Surf-H2O)
+8. J. F. Swindells, J. R. Coe Jr. et T. B. Godfrey, *Absolute Viscosity of Water at
+   20 °C*, NBS Journal of Research 48 (1952).
+   [NIST PDF](https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n1p1_A1b.pdf)
+9. NASA, *Turbulence Modeling Resource Guide*, relation de frottement turbulent sur plaque
+   plane et corrélation White-Christoph.
+   [NASA PDF](https://www.nasa.gov/wp-content/uploads/2025/09/turbulence-guide-v4-01.pdf)
+10. E. W. Lemmon, *NIST Thermophysical Properties of Air and Air Component Mixtures*,
+    Standard Reference Database 72.
+    [NIST](https://www.nist.gov/publications/nist-standard-reference-database-72-nist-thermophysical-properties-air-and-air)
