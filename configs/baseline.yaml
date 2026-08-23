@@ -1,0 +1,49 @@
+grid:
+  nx: 128
+  ny: 128
+  lx: 20.0
+  ly: 20.0
+
+time:
+  dt: 0.0002
+  t_final: 0.02
+  snapshot_interval: 0.002
+  min_dt: 1.0e-8
+  positivity_tolerance: 1.0e-6
+
+film:
+  delta: 0.1
+  initial_height: 0.12
+  h_reference: 0.12
+
+physics:
+  b_normal: 0.0
+  g_gravity: 0.35
+  gravity_direction: [0.0, -1.0]
+  a_air: 0.12
+  air_direction: [1.0, 0.0]
+  evaporation_rate: 0.0
+
+wetting:
+  w0: 0.002
+  sigma_w: 0.20
+  correlation_length: 1.0
+
+rain:
+  rate: 20.0
+  efficiency: 1.0
+  kernel_width: 0.28
+  distribution:
+    kind: lognormal
+    value: 0.08
+    mean: -2.8
+    sigma: 0.25
+
+numerics:
+  dealiasing: true
+
+outputs:
+  directory: outputs/baseline
+
+seed: 20260823
+
