@@ -15,7 +15,12 @@ def test_deterministic_step_conserves_mass() -> None:
     config = replace(
         base,
         grid=replace(base.grid, nx=32, ny=28, lx=8.0, ly=7.0),
-        physics=replace(base.physics, g_gravity=0.2, a_air=0.1, evaporation_rate=0.0),
+        physics=replace(
+            base.physics,
+            tangential_gravity_coefficient=0.2,
+            air_shear_coefficient=0.1,
+            evaporation_rate=0.0,
+        ),
         wetting=replace(base.wetting, sigma_w=0.0),
         rain=replace(base.rain, rate=0.0),
     )
@@ -27,4 +32,3 @@ def test_deterministic_step_conserves_mass() -> None:
     wettability = np.full(grid.shape, config.wetting.w0)
     updated = SemiImplicitEuler(grid, config, wettability).step(h, 1.0e-5)
     assert grid.integrate(updated) == pytest.approx(grid.integrate(h), abs=2.0e-13)
-

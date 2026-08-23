@@ -26,6 +26,18 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     arguments = parse_arguments()
     config = load_config(arguments.config)
+    if config.nondimensional is not None:
+        groups = config.nondimensional
+        logging.info(
+            "Derived scaling: T=%.6g s B_n=%.6g G_t=%.6g A_tau=%.6g "
+            "Re_air=%.6g tau_air=%.6g Pa",
+            groups.capillary_time_s,
+            groups.normal_gravity_coefficient,
+            groups.tangential_gravity_coefficient,
+            groups.air_shear_coefficient,
+            groups.air_reynolds_number,
+            groups.air_shear_stress_pa,
+        )
     result = run_simulation(config)
     result_path = save_result(result, config)
     figure_paths = save_figures(result, config)
@@ -44,4 +56,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

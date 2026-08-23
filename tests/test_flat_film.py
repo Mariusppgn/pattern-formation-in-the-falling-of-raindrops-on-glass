@@ -15,7 +15,12 @@ def test_uniform_film_is_stationary_without_sources() -> None:
     config = replace(
         base,
         grid=replace(base.grid, nx=24, ny=20),
-        physics=replace(base.physics, g_gravity=0.0, a_air=0.0, evaporation_rate=0.0),
+        physics=replace(
+            base.physics,
+            tangential_gravity_coefficient=0.0,
+            air_shear_coefficient=0.0,
+            evaporation_rate=0.0,
+        ),
         rain=replace(base.rain, rate=0.0),
         wetting=replace(base.wetting, sigma_w=0.0),
     )

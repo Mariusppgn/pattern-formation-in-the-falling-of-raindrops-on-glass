@@ -27,7 +27,7 @@ def deterministic_flux(
     r"""Build the real-space conservative flux.
 
     ``q = h^3[grad(Delta h) + grad(Pi) - B_n grad(h)]
-           + G h^3 e_g + A h^2 e_a - h^3 grad(P_a)``.
+           + G_t h^3 e_g + A_tau h^2 e_a - h^3 grad(P_a)``.
     """
     if h.shape != grid.shape or wettability.shape != grid.shape:
         raise ValueError("h and wettability must match the spectral grid")
@@ -40,23 +40,27 @@ def deterministic_flux(
     h_squared = h**2
     h_cubed = h**3
     flux_x = h_cubed * (
-        capillary_x + wetting_x - config.physics.b_normal * slope_x
+        capillary_x
+        + wetting_x
+        - config.physics.normal_gravity_coefficient * slope_x
     )
     flux_y = h_cubed * (
-        capillary_y + wetting_y - config.physics.b_normal * slope_y
+        capillary_y
+        + wetting_y
+        - config.physics.normal_gravity_coefficient * slope_y
     )
 
-    if config.physics.g_gravity != 0.0:
+    if config.physics.tangential_gravity_coefficient != 0.0:
         gravity_x, gravity_y = _unit_vector(
             config.physics.gravity_direction, "gravity"
         )
-        flux_x += config.physics.g_gravity * h_cubed * gravity_x
-        flux_y += config.physics.g_gravity * h_cubed * gravity_y
+        flux_x += config.physics.tangential_gravity_coefficient * h_cubed * gravity_x
+        flux_y += config.physics.tangential_gravity_coefficient * h_cubed * gravity_y
 
-    if config.physics.a_air != 0.0:
+    if config.physics.air_shear_coefficient != 0.0:
         air_x, air_y = _unit_vector(config.physics.air_direction, "air")
-        flux_x += config.physics.a_air * h_squared * air_x
-        flux_y += config.physics.a_air * h_squared * air_y
+        flux_x += config.physics.air_shear_coefficient * h_squared * air_x
+        flux_y += config.physics.air_shear_coefficient * h_squared * air_y
 
     if air_pressure is not None:
         if air_pressure.shape != grid.shape:
@@ -91,6 +95,9 @@ def linear_symbol(grid: SpectralGrid, config: SimulationConfig) -> FloatArray:
     """
     return np.asarray(
         -(config.film.h_reference**3)
-        * (grid.k_fourth + config.physics.b_normal * grid.k_squared),
+        * (
+            grid.k_fourth
+            + config.physics.normal_gravity_coefficient * grid.k_squared
+        ),
         dtype=np.float64,
     )

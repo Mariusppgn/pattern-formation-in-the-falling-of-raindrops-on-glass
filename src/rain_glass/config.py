@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, cast
 
 import yaml
+
+from rain_glass.scaling import (
+    AerodynamicModel,
+    AirProperties,
+    DimensionalParameters,
+    NondimensionalGroups,
+    OperatingConditions,
+    ReferenceScales,
+    WaterProperties,
+    derive_nondimensional_groups,
+)
 
 Vector2 = tuple[float, float]
 
@@ -37,10 +48,10 @@ class FilmConfig:
 
 @dataclass(frozen=True)
 class PhysicsConfig:
-    b_normal: float = 0.0
-    g_gravity: float = 0.0
+    normal_gravity_coefficient: float = 0.0
+    tangential_gravity_coefficient: float = 0.0
     gravity_direction: Vector2 = (0.0, -1.0)
-    a_air: float = 0.0
+    air_shear_coefficient: float = 0.0
     air_direction: Vector2 = (1.0, 0.0)
     evaporation_rate: float = 0.0
 
@@ -90,6 +101,8 @@ class SimulationConfig:
     rain: RainConfig = field(default_factory=RainConfig)
     numerics: NumericsConfig = field(default_factory=NumericsConfig)
     outputs: OutputConfig = field(default_factory=OutputConfig)
+    dimensional: DimensionalParameters | None = None
+    nondimensional: NondimensionalGroups | None = None
     seed: int = 0
 
     def validate(self) -> None:
@@ -133,6 +146,15 @@ class SimulationConfig:
                     raise ValueError("custom probabilities must have a positive sum")
         if self.wetting.sigma_w < 0.0 or self.wetting.correlation_length <= 0.0:
             raise ValueError("wetting sigma must be non-negative and correlation length positive")
+        coefficients = (
+            self.physics.normal_gravity_coefficient,
+            self.physics.tangential_gravity_coefficient,
+            self.physics.air_shear_coefficient,
+        )
+        if any(coefficient < 0.0 for coefficient in coefficients):
+            raise ValueError("derived forcing coefficients must be non-negative")
+        if (self.dimensional is None) != (self.nondimensional is None):
+            raise ValueError("dimensional inputs and nondimensional diagnostics must be paired")
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable nested dictionary."""
@@ -145,6 +167,39 @@ def _vector2(value: Any, name: str) -> Vector2:
     return (float(value[0]), float(value[1]))
 
 
+def _load_dimensional_parameters(raw: dict[str, Any]) -> DimensionalParameters:
+    aerodynamic_raw = dict(raw.get("aerodynamic", {}))
+    return DimensionalParameters(
+        reference=ReferenceScales(**raw.get("reference", {})),
+        water=WaterProperties(**raw.get("water", {})),
+        air=AirProperties(**raw.get("air", {})),
+        operating=OperatingConditions(**raw.get("operating", {})),
+        aerodynamic=AerodynamicModel(**aerodynamic_raw),
+    )
+
+
+def with_dimensional_parameters(
+    config: SimulationConfig,
+    dimensional: DimensionalParameters,
+) -> SimulationConfig:
+    """Replace dimensional inputs and consistently recompute all forcing coefficients."""
+    groups = derive_nondimensional_groups(dimensional)
+    physics = replace(
+        config.physics,
+        normal_gravity_coefficient=groups.normal_gravity_coefficient,
+        tangential_gravity_coefficient=groups.tangential_gravity_coefficient,
+        air_shear_coefficient=groups.air_shear_coefficient,
+    )
+    updated = replace(
+        config,
+        physics=physics,
+        dimensional=dimensional,
+        nondimensional=groups,
+    )
+    updated.validate()
+    return updated
+
+
 def load_config(path: str | Path) -> SimulationConfig:
     """Load and validate a :class:`SimulationConfig` from YAML."""
     with Path(path).open(encoding="utf-8") as stream:
@@ -153,6 +208,13 @@ def load_config(path: str | Path) -> SimulationConfig:
         raise ValueError("the YAML root must be a mapping")
 
     physics_raw = dict(raw.get("physics", {}))
+    legacy_coefficients = {"b_normal", "g_gravity", "a_air"} & physics_raw.keys()
+    if legacy_coefficients:
+        raise ValueError(
+            "legacy manual coefficients are no longer accepted: "
+            + ", ".join(sorted(legacy_coefficients))
+            + "; define dimensional inputs instead"
+        )
     if "gravity_direction" in physics_raw:
         physics_raw["gravity_direction"] = _vector2(
             physics_raw["gravity_direction"], "gravity_direction"
@@ -171,6 +233,20 @@ def load_config(path: str | Path) -> SimulationConfig:
             distribution_raw[key] = tuple(float(item) for item in distribution_raw[key])
     rain_raw["distribution"] = VolumeDistributionConfig(**distribution_raw)
 
+    dimensional_raw = raw.get("dimensional")
+    dimensional = None
+    groups = None
+    if dimensional_raw is not None:
+        if not isinstance(dimensional_raw, dict):
+            raise ValueError("dimensional must be a mapping")
+        dimensional = _load_dimensional_parameters(dimensional_raw)
+        groups = derive_nondimensional_groups(dimensional)
+        physics_raw.update(
+            normal_gravity_coefficient=groups.normal_gravity_coefficient,
+            tangential_gravity_coefficient=groups.tangential_gravity_coefficient,
+            air_shear_coefficient=groups.air_shear_coefficient,
+        )
+
     config = SimulationConfig(
         grid=GridConfig(**raw.get("grid", {})),
         time=TimeConfig(**raw.get("time", {})),
@@ -180,6 +256,8 @@ def load_config(path: str | Path) -> SimulationConfig:
         rain=RainConfig(**rain_raw),
         numerics=NumericsConfig(**raw.get("numerics", {})),
         outputs=OutputConfig(**raw.get("outputs", {})),
+        dimensional=dimensional,
+        nondimensional=groups,
         seed=int(raw.get("seed", 0)),
     )
     config.validate()
