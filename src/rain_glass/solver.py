@@ -98,7 +98,11 @@ def run_simulation(
     while time < config.time.t_final - 10.0 * np.finfo(float).eps:
         step_dt = min(current_dt, config.time.t_final - time)
         candidate = integrator.step(h, step_dt)
-        lower_bound = config.film.delta * (1.0 - config.time.positivity_tolerance)
+        # The Derjaguin pressure is defined for every strictly positive thickness.  The
+        # precursor ``delta`` is an equilibrium scale, not a hard lower obstacle: a moving
+        # contact region may transiently become thinner than delta.  Reject only when the
+        # numerical solution approaches zero by the configured fraction of delta.
+        lower_bound = config.film.delta * config.time.positivity_tolerance
         if not np.all(np.isfinite(candidate)) or float(np.min(candidate)) < lower_bound:
             rejected_steps += 1
             current_dt = 0.5 * step_dt
@@ -142,4 +146,3 @@ def run_simulation(
         injected_volume=injected_volume,
         wettability=wettability,
     )
-

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, replace
+from math import hypot
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -78,6 +79,8 @@ class RainConfig:
     rate: float = 0.0
     efficiency: float = 1.0
     kernel_width: float = 0.28
+    footprint_aspect_ratio: float = 1.0
+    footprint_direction: Vector2 = (0.0, -1.0)
     distribution: VolumeDistributionConfig = field(default_factory=VolumeDistributionConfig)
 
 
@@ -121,12 +124,18 @@ class SimulationConfig:
             raise ValueError("dt must be positive and t_final non-negative")
         if self.time.min_dt <= 0.0 or self.time.min_dt > self.time.dt:
             raise ValueError("min_dt must be positive and no larger than dt")
+        if not 0.0 < self.time.positivity_tolerance < 1.0:
+            raise ValueError("positivity_tolerance must lie strictly between 0 and 1")
         if self.time.snapshot_interval <= 0.0:
             raise ValueError("snapshot_interval must be positive")
         if self.rain.rate < 0.0 or not 0.0 <= self.rain.efficiency <= 1.0:
             raise ValueError("rain rate must be non-negative and efficiency must lie in [0, 1]")
         if self.rain.kernel_width <= 0.0:
             raise ValueError("rain kernel_width must be positive")
+        if self.rain.footprint_aspect_ratio < 1.0:
+            raise ValueError("rain footprint_aspect_ratio must be at least 1")
+        if hypot(*self.rain.footprint_direction) == 0.0:
+            raise ValueError("rain footprint_direction cannot be zero")
         distribution = self.rain.distribution
         if distribution.kind == "constant" and distribution.value < 0.0:
             raise ValueError("constant rain volume must be non-negative")
@@ -224,6 +233,10 @@ def load_config(path: str | Path) -> SimulationConfig:
 
     rain_raw = dict(raw.get("rain", {}))
     distribution_raw = dict(rain_raw.pop("distribution", {}))
+    if "footprint_direction" in rain_raw:
+        rain_raw["footprint_direction"] = _vector2(
+            rain_raw["footprint_direction"], "rain footprint_direction"
+        )
     if "kind" in distribution_raw:
         distribution_raw["kind"] = cast(
             Literal["constant", "lognormal", "custom"], distribution_raw["kind"]

@@ -15,13 +15,32 @@ def periodic_gaussian_kernel(
     center_x: float,
     center_y: float,
     width: float,
+    aspect_ratio: float = 1.0,
+    direction: tuple[float, float] = (1.0, 0.0),
 ) -> FloatArray:
-    """Return a periodic Gaussian normalized to unit discrete integral."""
+    """Return a normalized periodic Gaussian impact footprint.
+
+    ``width`` is the transverse standard deviation. ``aspect_ratio`` multiplies the
+    standard deviation along ``direction`` and represents the initial oblique spreading
+    of a wind-driven impact on the glass.
+    """
     if width <= 0.0:
         raise ValueError("impact width must be positive")
+    if aspect_ratio < 1.0:
+        raise ValueError("impact aspect ratio must be at least 1")
+    direction_norm = float(np.hypot(*direction))
+    if direction_norm == 0.0:
+        raise ValueError("impact direction cannot be zero")
+    direction_x = direction[0] / direction_norm
+    direction_y = direction[1] / direction_norm
     distance_x = (grid.x_mesh - center_x + 0.5 * grid.lx) % grid.lx - 0.5 * grid.lx
     distance_y = (grid.y_mesh - center_y + 0.5 * grid.ly) % grid.ly - 0.5 * grid.ly
-    kernel = np.exp(-0.5 * (distance_x**2 + distance_y**2) / width**2)
+    distance_parallel = direction_x * distance_x + direction_y * distance_y
+    distance_transverse = -direction_y * distance_x + direction_x * distance_y
+    longitudinal_width = aspect_ratio * width
+    kernel = np.exp(
+        -0.5 * (distance_parallel**2 / longitudinal_width**2 + distance_transverse**2 / width**2)
+    )
     normalization = grid.integrate(np.asarray(kernel, dtype=np.float64))
     if normalization <= 0.0:
         raise ValueError("impact kernel cannot be normalized on this grid")
@@ -36,13 +55,22 @@ def deposit_impact(
     volume: float,
     width: float,
     efficiency: float = 1.0,
+    aspect_ratio: float = 1.0,
+    direction: tuple[float, float] = (1.0, 0.0),
 ) -> FloatArray:
     """Add one impact and increase total mass by exactly ``efficiency * volume``."""
     if volume < 0.0:
         raise ValueError("impact volume must be non-negative")
     if not 0.0 <= efficiency <= 1.0:
         raise ValueError("efficiency must lie in [0, 1]")
-    kernel = periodic_gaussian_kernel(grid, center_x, center_y, width)
+    kernel = periodic_gaussian_kernel(
+        grid,
+        center_x,
+        center_y,
+        width,
+        aspect_ratio,
+        direction,
+    )
     return np.asarray(h + efficiency * volume * kernel, dtype=np.float64)
 
 
@@ -105,6 +133,8 @@ def apply_stochastic_rain(
             volume,
             config.kernel_width,
             config.efficiency,
+            config.footprint_aspect_ratio,
+            config.footprint_direction,
         )
         injected_volume += config.efficiency * volume
     return RainStep(updated, impact_count, injected_volume)

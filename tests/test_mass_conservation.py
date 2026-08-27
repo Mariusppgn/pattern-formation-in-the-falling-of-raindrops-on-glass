@@ -8,6 +8,7 @@ import pytest
 from rain_glass.config import SimulationConfig
 from rain_glass.grid import SpectralGrid
 from rain_glass.integrators import SemiImplicitEuler
+from rain_glass.physics import linear_symbol
 
 
 def test_deterministic_step_conserves_mass() -> None:
@@ -32,3 +33,12 @@ def test_deterministic_step_conserves_mass() -> None:
     wettability = np.full(grid.shape, config.wetting.w0)
     updated = SemiImplicitEuler(grid, config, wettability).step(h, 1.0e-5)
     assert grid.integrate(updated) == pytest.approx(grid.integrate(h), abs=2.0e-13)
+
+
+def test_linear_stabilization_scales_with_selected_height() -> None:
+    config = SimulationConfig()
+    grid = SpectralGrid.from_config(config.grid)
+    reference_symbol = linear_symbol(grid, config)
+    selected_height = 2.0 * config.film.h_reference
+    adaptive_symbol = linear_symbol(grid, config, selected_height)
+    np.testing.assert_allclose(adaptive_symbol, 8.0 * reference_symbol)

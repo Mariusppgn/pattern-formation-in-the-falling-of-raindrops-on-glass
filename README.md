@@ -8,7 +8,7 @@ du cisaillement d'air, de la mouillabilité et de ses hétérogénéités.
 > **Statut scientifique : première fondation V1.** Le code implémente un modèle thin-film
 > sans dimension sur un domaine périodique plan. Ce n'est ni une DNS, ni une simulation
 > Navier-Stokes/VOF résolvant l'air et chaque impact. La baseline représente désormais un
-> point de fonctionnement dimensionnel explicite (eau et air à 20 °C, vitre à 45°,
+> point de fonctionnement dimensionnel explicite (eau à 15 °C, air à 20 °C, vitre à 45°,
 > véhicule à 100 km/h). Le mouillage et la statistique de pluie restent à calibrer.
 
 ## Modèle gouvernant
@@ -16,7 +16,7 @@ du cisaillement d'air, de la mouillabilité et de ses hétérogénéités.
 L'état est l'épaisseur d'eau sans dimension
 
 $$
-h(x,y,t) \geq \delta,
+h(x,y,t) > 0,
 \qquad
 \Omega=[0,L_x]\times[0,L_y],
 $$
@@ -114,9 +114,9 @@ Dans le code, leurs noms explicites sont `normal_gravity_coefficient`,
 ### Cas automobile de référence
 
 La baseline utilise $H=100\,\mu\mathrm m$, $L=1\,\mathrm{mm}$ et donc un rapport
-long-wave $\epsilon=H/L=0.1$. L'eau à 20 °C est décrite par
-$\rho_w=998.2\,\mathrm{kg\,m^{-3}}$, $\mu_w=1.0019\times10^{-3}\,\mathrm{Pa\,s}$ et
-$\gamma=0.07274\,\mathrm{N\,m^{-1}}$. L'air à 20 °C utilise
+long-wave $\epsilon=H/L=0.1$. L'eau à 15 °C est décrite par
+$\rho_w=999.1\,\mathrm{kg\,m^{-3}}$, $\mu_w=1.138\times10^{-3}\,\mathrm{Pa\,s}$ et
+$\gamma=0.07349\,\mathrm{N\,m^{-1}}$. L'air à 20 °C utilise
 $\rho_a=1.204\,\mathrm{kg\,m^{-3}}$ et
 $\mu_a=1.8225\times10^{-5}\,\mathrm{Pa\,s}$.
 
@@ -145,17 +145,17 @@ Elle donne les valeurs calculées, et non recopiées, suivantes :
 
 | Grandeur dérivée | Valeur baseline |
 |---|---:|
-| $T_c$ | $0.0413211\,\mathrm s$ |
+| $T_c$ | $0.0464553\,\mathrm s$ |
 | $C_f$ | $0.00335203$ |
 | $\tau_a$ | $0.778519\,\mathrm{Pa}$ |
-| $B_n$ | $0.0951915$ |
-| $G_t$ | $0.951915$ |
-| $A_\tau$ | $1.60541$ |
+| $B_n$ | $0.0943050$ |
+| $G_t$ | $0.943050$ |
+| $A_\tau$ | $1.58903$ |
 
 Le domaine $20\times20$ correspond ainsi à $20\times20\,\mathrm{mm}$. Le film
-précurseur `delta: 0.1` correspond à $10\,\mu\mathrm m$, et `t_final: 10` à
-$0.413211\,\mathrm s$. La gravité pointe vers le bas de la vitre et le cisaillement d'air
-vers le haut. Un coefficient de frottement mesuré peut remplacer la corrélation via
+précurseur `delta: 0.1` correspond à $10\,\mu\mathrm m$, et `t_final: 20` à
+$0.929106\,\mathrm s$. La gravité et le cisaillement d'air pointent vers le bas de la vitre
+dans la convention de la baseline. Un coefficient de frottement mesuré peut remplacer la corrélation via
 `skin_friction_coefficient_override`.
 
 **Limite aérodynamique :** une vitre automobile n'est pas une plaque plane à gradient de
@@ -191,7 +191,7 @@ Il n'y a pas d'angle de contact net dans cette représentation à film précurse
 future devra calibrer $(W_0,\sigma_W,\ell_s)$ sur des angles de contact avançant et reculant
 mesurés, sans injecter directement un modèle d'angle de contact de type ligne nette.
 
-### Pluie ponctuelle
+### Pluie et empreinte d'impact étirée
 
 Pendant un pas $\Delta t$, le nombre d'impacts suit :
 
@@ -201,8 +201,18 @@ $$
 
 Dans cette V1, `rain.rate` est l'intensité **totale sur le domaine** en impacts par unité de
 temps sans dimension. Chaque position est uniforme et chaque volume est constant, lognormal
-ou tiré dans une liste personnalisée avec probabilités optionnelles. Un noyau gaussien
-périodique $K_\sigma$ est normalisé sur la grille :
+ou tiré dans une liste personnalisée avec probabilités optionnelles. L'empreinte peut être
+circulaire ou elliptique. Pour une largeur transverse $\sigma_\perp$, un rapport d'aspect
+$a\geq1$ et un axe unitaire $\mathbf e$, le noyau utilisé est proportionnel à
+
+$$
+K(\mathbf r)\propto\exp\left[-\frac12\left(
+\frac{(\mathbf r\!\cdot\!\mathbf e)^2}{(a\sigma_\perp)^2}
++\frac{(\mathbf r\!\cdot\!\mathbf e_\perp)^2}{\sigma_\perp^2}
+\right)\right].
+$$
+
+Il est périodisé puis normalisé sur la grille :
 
 $$
 \int_\Omega K_\sigma\,\mathrm dA=1,
@@ -224,11 +234,18 @@ $$
 \widetilde\sigma=\sigma L.
 $$
 
-Pour la configuration actuelle, `rain.rate: 20` représente environ
-$484\,\mathrm{impacts\,s^{-1}}$ sur le domaine de $20\times20\,\mathrm{mm}$. Le volume
-lognormal médian vaut $6.08\,\mathrm{nL}$, soit un diamètre sphérique équivalent d'environ
-$0.226\,\mathrm{mm}$. Ces valeurs de pluie restent **synthétiques** : aucune intensité
-pluviométrique expérimentale n'a été fournie.
+La baseline dédiée aux traînées prend $\sigma_\perp=0.4$, $a=5$ et un axe vertical, soit
+$0.4\,\mathrm{mm}$ transversalement et $2\,\mathrm{mm}$ longitudinalement. Avec
+`rain.rate: 1`, elle représente environ $21.5\,\mathrm{impacts\,s^{-1}}$ et environ 20
+impacts pendant le run. Le volume lognormal médian vaut $49.7\,\mathrm{nL}$, soit un
+diamètre sphérique équivalent d'environ $0.456\,\mathrm{mm}$.
+
+Cette ellipse est une **fermeture mésoscopique phénoménologique** de l'étalement oblique
+initial sous pluie entraînée par le vent. Elle conserve exactement le volume, mais ne
+constitue ni un calcul d'impact, ni une loi calibrée en nombre de Weber. Elle est symétrique
+par rapport à son centre : le signe de `footprint_direction` fixe le même axe. Le sens réel
+du ruissellement après dépôt vient des termes de gravité et de cisaillement de l'EDP. Les
+paramètres de pluie restent synthétiques tant qu'ils ne sont pas comparés à des mesures.
 
 ## Méthode numérique
 
@@ -236,17 +253,25 @@ pluviométrique expérimentale n'a été fournie.
 - dérivées pseudo-spectrales de Fourier 2D ;
 - flux non linéaires construits en espace réel, puis divergence spectrale ;
 - filtre des deux tiers configurable sur les flux non linéaires ;
-- Euler semi-implicite de premier ordre ;
+- Euler semi-implicite de premier ordre avec mobilité linéaire adaptative ;
 - opérateur raide de référence
 
   $$
-  L_{\mathbf k}=-h_r^3\left(|\mathbf k|^4+B_n|\mathbf k|^2\right) ;
+  L_{\mathbf k}=-h_*^3\left(|\mathbf k|^4+B_n|\mathbf k|^2\right),
+  \qquad h_*=\max(h_r,\max_\Omega h) ;
   $$
 
 - surveillance de `min(h)` et rejet/réduction du pas si
-  $h<\delta(1-\varepsilon)$ ;
+  $h<\varepsilon\delta$ ;
 - aucun `maximum(h, delta)` silencieux ;
 - diagnostic d'instabilité avec temps, pas, extrema, masse et variation de masse.
+
+Le choix adaptatif de $h_*$ ne modifie pas l'EDP : le même opérateur est ajouté à la partie
+implicite et retiré de la partie explicite. Il évite cependant de traiter explicitement une
+grande mobilité capillaire lorsqu'une goutte est beaucoup plus épaisse que `h_reference`.
+De même, $\delta$ est l'épaisseur d'équilibre de la pression de Derjaguin, pas une paroi
+numérique dure ; une épaisseur transitoirement inférieure à $\delta$ reste admissible tant
+qu'elle demeure strictement positive.
 
 ## Structure
 
@@ -307,16 +332,22 @@ La suite couvre actuellement :
 - conservation de masse d'un pas déterministe ;
 - dérivation numérique du cas 45° / 100 km/h et cohérence YAML-coefficients ;
 - identité $\Pi(\delta)=0$ ;
-- normalisation et volume exact d'un impact, y compris près des bords ;
+- normalisation, orientation et volume exact des impacts circulaires ou elliptiques ;
+- admissibilité d'un amincissement transitoire sous le film précurseur sans perte de positivité ;
+- mise à l'échelle de la stabilisation implicite avec la hauteur maximale ;
 - reproductibilité, moyenne nulle et variance unité du désordre ;
 - cas simples de clusters et d'anisotropie.
 
 Le résultat historique obtenu avec les anciens coefficients saisis manuellement n'est plus
 présenté comme résultat de la baseline : ses valeurs $B_n=0$, $G=0.35$ et $A=0.12$ ne
-correspondaient pas au cas 45° / 100 km/h. Un smoke test 128 x 128 limité à $t=0.02$ avec
-les coefficients dérivés passe sans rejet de pas ; son résidu de masse vaut
-$2.36\times10^{-14}$. La baseline complète jusqu'à $t=10$ n'a pas encore été exécutée et
-aucun régime physique n'est déduit de ce test court.
+correspondaient pas au cas 45° / 100 km/h. Une prévisualisation réduite $64\times64$ de la
+nouvelle baseline jusqu'à $t=20$, avec `dt: 0.001`, donne 23 impacts, aucun pas rejeté, un
+résidu de masse de $1.6\times10^{-14}$ et un rapport d'aspect médian des amas de $4.12$
+(maximum $6.10$). L'alignement vertical médian vaut $0.996$. Ce contrôle démontre que le
+réglage produit bien des traînées numériques ; il ne constitue pas une validation
+expérimentale. Un second contrôle à la résolution finale $128\times128$, `dt: 0.0005`,
+limité à $t=5$, donne 7 impacts, aucun rejet, un rapport d'aspect médian de $4.98$ et un
+maximum de $10.82$. Le run complet jusqu'à $t=20$ reste à effectuer.
 
 ## Observables
 
@@ -349,7 +380,7 @@ runs. Exemple minimal :
 uv run python scripts/parameter_sweep.py \
   --config configs/baseline.yaml \
   --windshield-angle-deg 30 45 60 --vehicle-speed-kmh 50 100 \
-  --rain-rate 10 20 \
+  --rain-rate 0.5 1 2 \
   --w0 0.002 --sigma-w 0.0 0.2 --realizations 2
 ```
 
@@ -365,7 +396,7 @@ dynamique d'interface ni les éclaboussures.
 
 Le choix $H/L=0.1$ est une approximation mésoscopique encore modérée : il doit être vérifié
 par convergence d'échelle et comparaison expérimentale. Les propriétés de l'eau de pluie
-sont assimilées à celles de l'eau pure à 20 °C ; contaminants, température réelle et
+sont assimilées à celles de l'eau pure à 15 °C ; contaminants, température réelle et
 traitement hydrophobe de la vitre ne sont pas encore identifiés.
 
 Une validation quantitative n'est pas revendiquée pour :
@@ -419,12 +450,15 @@ injecté, champ de mouillabilité, entrées dimensionnelles et groupes adimensio
    (2024). [doi:10.3390/app14093763](https://doi.org/10.3390/app14093763)
 7. IAPWS, *Revised Release on the Surface Tension of Ordinary Water Substance*,
    R1-76(2014). [IAPWS](https://iapws.org/documents/release/Surf-H2O)
-8. J. F. Swindells, J. R. Coe Jr. et T. B. Godfrey, *Absolute Viscosity of Water at
-   20 °C*, NBS Journal of Research 48 (1952).
-   [NIST PDF](https://nvlpubs.nist.gov/nistpubs/jres/048/jresv48n1p1_A1b.pdf)
+8. IAPWS, *Release on the IAPWS Formulation 2008 for the Viscosity of Ordinary Water
+   Substance*, R12-08.
+   [IAPWS](https://www.iapws.org/relguide/viscosity.html)
 9. NASA, *Turbulence Modeling Resource Guide*, relation de frottement turbulent sur plaque
    plane et corrélation White-Christoph.
    [NASA PDF](https://www.nasa.gov/wp-content/uploads/2025/09/turbulence-guide-v4-01.pdf)
 10. E. W. Lemmon, *NIST Thermophysical Properties of Air and Air Component Mixtures*,
     Standard Reference Database 72.
     [NIST](https://www.nist.gov/publications/nist-standard-reference-database-72-nist-thermophysical-properties-air-and-air)
+11. IAPWS, *Revised Release on the IAPWS Formulation 1995 for the Thermodynamic Properties
+    of Ordinary Water Substance*, R6-95(2018).
+    [IAPWS](https://www.iapws.org/relguide/IAPWS-95.html)

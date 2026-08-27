@@ -40,20 +40,14 @@ def deterministic_flux(
     h_squared = h**2
     h_cubed = h**3
     flux_x = h_cubed * (
-        capillary_x
-        + wetting_x
-        - config.physics.normal_gravity_coefficient * slope_x
+        capillary_x + wetting_x - config.physics.normal_gravity_coefficient * slope_x
     )
     flux_y = h_cubed * (
-        capillary_y
-        + wetting_y
-        - config.physics.normal_gravity_coefficient * slope_y
+        capillary_y + wetting_y - config.physics.normal_gravity_coefficient * slope_y
     )
 
     if config.physics.tangential_gravity_coefficient != 0.0:
-        gravity_x, gravity_y = _unit_vector(
-            config.physics.gravity_direction, "gravity"
-        )
+        gravity_x, gravity_y = _unit_vector(config.physics.gravity_direction, "gravity")
         flux_x += config.physics.tangential_gravity_coefficient * h_cubed * gravity_x
         flux_y += config.physics.tangential_gravity_coefficient * h_cubed * gravity_y
 
@@ -88,16 +82,22 @@ def deterministic_rhs(
     return np.asarray(rhs, dtype=np.float64)
 
 
-def linear_symbol(grid: SpectralGrid, config: SimulationConfig) -> FloatArray:
+def linear_symbol(
+    grid: SpectralGrid,
+    config: SimulationConfig,
+    reference_height: float | None = None,
+) -> FloatArray:
     r"""Return the Fourier symbol of the constant-mobility stiff operator.
 
-    ``L_k = -h_r^3 (|k|^4 + B_n |k|^2)``.
+    ``L_k = -h_*^3 (|k|^4 + B_n |k|^2)``.
+
+    The integrator selects ``h_* = max(h_reference, max(h))`` at every accepted-state
+    evaluation; callers may omit it to recover the configured reference splitting.
     """
+    height = config.film.h_reference if reference_height is None else reference_height
+    if height <= 0.0:
+        raise ValueError("linear reference height must be positive")
     return np.asarray(
-        -(config.film.h_reference**3)
-        * (
-            grid.k_fourth
-            + config.physics.normal_gravity_coefficient * grid.k_squared
-        ),
+        -(height**3) * (grid.k_fourth + config.physics.normal_gravity_coefficient * grid.k_squared),
         dtype=np.float64,
     )

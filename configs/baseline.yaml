@@ -5,15 +5,15 @@ grid:
   ly: 20.0
 
 time:
-  dt: 0.0002
-  t_final: 10.0
-  snapshot_interval: 0.002
+  dt: 0.0005
+  t_final: 20.0
+  snapshot_interval: 0.05
   min_dt: 1.0e-8
   positivity_tolerance: 1.0e-6
 
 film:
   delta: 0.1
-  initial_height: 0.12
+  initial_height: 0.105
   h_reference: 0.12
 
 # Dimensional operating point used to derive the PDE forcing coefficients.
@@ -22,10 +22,10 @@ dimensional:
     film_thickness_m: 1.0e-4       # H = 100 micrometres
     lateral_length_m: 1.0e-3       # L = 1 millimetre
   water:
-    temperature_c: 20.0
-    density_kg_m3: 998.2
-    dynamic_viscosity_pa_s: 1.0019e-3
-    surface_tension_n_m: 0.07274
+    temperature_c: 15.0
+    density_kg_m3: 999.1
+    dynamic_viscosity_pa_s: 1.138e-3
+    surface_tension_n_m: 0.07349
   air:
     temperature_c: 20.0
     density_kg_m3: 1.204
@@ -43,7 +43,7 @@ dimensional:
 # Directions and source terms only. B_n, G_t and A_tau are derived from dimensional data.
 physics:
   gravity_direction: [0.0, -1.0]
-  air_direction: [0.0, 1.0]
+  air_direction: [0.0, -1.0]
   evaporation_rate: 0.0
 
 wetting:
@@ -52,14 +52,16 @@ wetting:
   correlation_length: 1.0
 
 rain:
-  rate: 20.0
+  rate: 1.0
   efficiency: 1.0
-  kernel_width: 0.28
+  kernel_width: 0.40
+  footprint_aspect_ratio: 5.0
+  footprint_direction: [0.0, -1.0]
   distribution:
     kind: lognormal
     value: 0.08
-    mean: -2.8
-    sigma: 0.25
+    mean: -0.7
+    sigma: 0.45
 
 numerics:
   dealiasing: true

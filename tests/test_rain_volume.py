@@ -25,6 +25,31 @@ def test_one_impact_increases_mass_by_deposited_volume() -> None:
     assert mass_change == pytest.approx(efficiency * volume, abs=2.0e-14)
 
 
+def test_elongated_impact_is_oriented_and_volume_conserving() -> None:
+    grid = SpectralGrid(nx=96, ny=96, lx=6.0, ly=6.0)
+    kernel = periodic_gaussian_kernel(
+        grid,
+        center_x=3.0,
+        center_y=3.0,
+        width=0.12,
+        aspect_ratio=5.0,
+        direction=(0.0, -1.0),
+    )
+    x_variance = grid.integrate(kernel * (grid.x_mesh - 3.0) ** 2)
+    y_variance = grid.integrate(kernel * (grid.y_mesh - 3.0) ** 2)
+    assert grid.integrate(kernel) == pytest.approx(1.0, abs=5.0e-15)
+    assert y_variance / x_variance == pytest.approx(25.0, rel=2.0e-3)
+    reversed_axis = periodic_gaussian_kernel(
+        grid,
+        center_x=3.0,
+        center_y=3.0,
+        width=0.12,
+        aspect_ratio=5.0,
+        direction=(0.0, 1.0),
+    )
+    np.testing.assert_allclose(reversed_axis, kernel)
+
+
 def test_custom_volume_distribution_uses_configured_support() -> None:
     distribution = VolumeDistributionConfig(
         kind="custom", values=(0.1, 0.4), probabilities=(0.0, 1.0)
